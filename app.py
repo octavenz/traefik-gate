@@ -19,7 +19,7 @@ import time
 import urllib.parse
 from http import HTTPStatus
 from http.cookies import SimpleCookie
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from string import Template
 
 GATE_PASSWORD = os.environ["GATE_PASSWORD"]
@@ -188,6 +188,10 @@ LOGIN_PAGE = Template("""<!DOCTYPE html>
 
 
 class GateHandler(BaseHTTPRequestHandler):
+    # A connection that sends nothing (an idle one from the proxy's pool) is dropped after this
+    # many seconds instead of holding its thread forever.
+    timeout = 10
+
     def log_message(self, format, *args):
         pass
 
@@ -256,6 +260,10 @@ class GateHandler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8080"))
-    server = HTTPServer(("0.0.0.0", port), GateHandler)
+    # One thread per connection: Traefik checks every request to a gated host here, page
+    # assets included, and a single-threaded server queued all of them behind any connection it
+    # was still reading from - 20s+ stalls on page loads.
+    server = ThreadingHTTPServer(("0.0.0.0", port), GateHandler)
+    server.daemon_threads = True
     print(f"Gate listening on :{port}")
     server.serve_forever()
