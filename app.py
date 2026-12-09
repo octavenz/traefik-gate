@@ -9,6 +9,8 @@ Environment variables:
     GATE_SECRET_KEY — secret used to HMAC-sign the cookie (required)
     GATE_COOKIE_MAX_AGE — cookie lifetime in seconds (default: 30 days)
     GATE_COOKIE_NAME — cookie name (default: __auth_gate)
+    GATE_BRAND — name added to the login page's title (optional)
+    GATE_LOGO_SVG — inline SVG shown above the login form (optional)
 """
 
 import hashlib
@@ -27,6 +29,8 @@ GATE_SECRET_KEY = os.environ["GATE_SECRET_KEY"].encode()
 COOKIE_MAX_AGE = int(os.environ.get("GATE_COOKIE_MAX_AGE", str(30 * 24 * 3600)))
 COOKIE_NAME = os.environ.get("GATE_COOKIE_NAME", "__auth_gate")
 LOGIN_PATH = "/__gate/login"
+BRAND = os.environ.get("GATE_BRAND", "").strip()
+LOGO_SVG = os.environ.get("GATE_LOGO_SVG", "").strip()
 
 
 def sign(value: str) -> str:
@@ -55,7 +59,7 @@ LOGIN_PAGE = Template("""<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Access Required</title>
+<title>$title</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -170,6 +174,7 @@ LOGIN_PAGE = Template("""<!DOCTYPE html>
 </head>
 <body>
 <div class="card">
+  $logo
   <h1>Access Required</h1>
   <p class="subtitle">Enter the password to continue to this environment.</p>
   $error
@@ -187,6 +192,11 @@ LOGIN_PAGE = Template("""<!DOCTYPE html>
 </html>""")
 
 
+PAGE_TITLE = html.escape(f"Access Required - {BRAND}" if BRAND else "Access Required")
+# The logo is the operator's own markup, so it goes in as given.
+LOGO_HTML = f'<div class="logo">{LOGO_SVG}</div>' if LOGO_SVG else ""
+
+
 class GateHandler(BaseHTTPRequestHandler):
     # A connection that sends nothing (an idle one from the proxy's pool) is dropped after this
     # many seconds instead of holding its thread forever.
@@ -194,6 +204,14 @@ class GateHandler(BaseHTTPRequestHandler):
 
     def log_message(self, format, *args):
         pass
+
+    def send_response(self, code, message=None):
+        # As BaseHTTPRequestHandler's, minus the Server header: it names the software and its
+        # Python version ("BaseHTTP/0.6 Python/3.x.y"), which scanners match against every CVE
+        # filed for that version.
+        self.log_request(code)
+        self.send_response_only(code, message)
+        self.send_header("Date", self.date_time_string())
 
     def do_GET(self):
         if self.path.startswith(LOGIN_PATH):
@@ -249,7 +267,9 @@ class GateHandler(BaseHTTPRequestHandler):
             next_url = urllib.parse.parse_qs(qs).get("next", ["/"])[0]
 
         error_html = f'<p class="error">{error}</p>' if error else ""
-        page = LOGIN_PAGE.substitute(error=error_html, next=html.escape(next_url, quote=True))
+        page = LOGIN_PAGE.substitute(
+            title=PAGE_TITLE, logo=LOGO_HTML, error=error_html, next=html.escape(next_url, quote=True)
+        )
         body = page.encode()
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", "text/html; charset=utf-8")
