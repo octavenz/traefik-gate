@@ -6,7 +6,8 @@ middleware. Users authenticate once via a password form and receive a 30-day
 HMAC-signed cookie — replacing basic auth, which re-prompts on every browser
 session and breaks multi-user demo flows.
 
-Single-file Python stdlib HTTP server, no dependencies. ~50MB image.
+Single-file Python stdlib HTTP server, no dependencies. ~50MB image. Its `Server`
+header says `traefik-gate`, not the Python version.
 
 ## How it works
 
@@ -25,6 +26,8 @@ Single-file Python stdlib HTTP server, no dependencies. ~50MB image.
 | `GATE_SECRET_KEY` | yes | —               | HMAC key that signs the cookie |
 | `GATE_COOKIE_MAX_AGE` | no | `2592000` (30d) | Cookie lifetime, seconds |
 | `GATE_COOKIE_NAME` | no | `__auth_gate`   | Cookie name |
+| `GATE_BRAND` | no | —               | Name added to the login page's title ("Access Required - Name") |
+| `GATE_LOGO_SVG` | no | —               | Inline `<svg>` markup shown above the login form, 20px high. Used as given, so only set it from trusted config |
 | `PORT` | no | `8080`          | Listen port |
 
 ## Traefik wiring (example)
