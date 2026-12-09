@@ -205,10 +205,13 @@ class GateHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
-    def version_string(self):
-        # Not the default "BaseHTTP/0.6 Python/3.x.y": vulnerability scanners match that exact
-        # Python version against every CVE filed for it.
-        return "traefik-gate"
+    def send_response(self, code, message=None):
+        # As BaseHTTPRequestHandler's, minus the Server header: it names the software and its
+        # Python version ("BaseHTTP/0.6 Python/3.x.y"), which scanners match against every CVE
+        # filed for that version.
+        self.log_request(code)
+        self.send_response_only(code, message)
+        self.send_header("Date", self.date_time_string())
 
     def do_GET(self):
         if self.path.startswith(LOGIN_PATH):

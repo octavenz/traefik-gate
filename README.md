@@ -6,8 +6,8 @@ middleware. Users authenticate once via a password form and receive a 30-day
 HMAC-signed cookie — replacing basic auth, which re-prompts on every browser
 session and breaks multi-user demo flows.
 
-Single-file Python stdlib HTTP server, no dependencies. ~50MB image. Its `Server`
-header says `traefik-gate`, not the Python version.
+Single-file Python stdlib HTTP server, no dependencies. ~50MB image. It sends no
+`Server` header, so responses don't name the software or its version.
 
 ## How it works
 
